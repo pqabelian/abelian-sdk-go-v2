@@ -85,7 +85,7 @@ type Tx struct {
 	Time          int64     `json:"time"`
 	BlockHash     string    `json:"blockhash"`
 	BlockTime     int64     `json:"blocktime"`
-	Confirmations int64     `bson:"confirmations"`
+	Confirmations int64     `json:"confirmations"`
 	Version       uint32    `json:"version"`
 	Size          int64     `json:"size"`
 	FullSize      int64     `json:"fullsize"`

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"time"
@@ -89,11 +90,15 @@ func NewClient(config *ClientConfig) (*Client, error) {
 		if ok := caCertPool.AppendCertsFromPEM(caCert); !ok {
 			return nil, fmt.Errorf("failed to add CA certificate to pool")
 		}
+		serverName := config.Endpoint
+		if parsedURL, parseErr := url.Parse(config.Endpoint); parseErr == nil && parsedURL.Hostname() != "" {
+			serverName = parsedURL.Hostname()
+		}
 
 		httpClient.Transport = &http.Transport{
 			TLSClientConfig: &tls.Config{
 				RootCAs:    caCertPool,
-				ServerName: config.Endpoint,
+				ServerName: serverName,
 			},
 		}
 	}
@@ -136,6 +141,14 @@ func (client *Client) Do(method string, params []interface{}, result any) error 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return err
+	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		respErrObj := &JSONRPCResponse{}
+		if unmarshalErr := json.Unmarshal(body, respErrObj); unmarshalErr == nil && respErrObj.Error != nil {
+			sdkLog.Errorf("request method %s failed with HTTP %d, RPC error: %v", method, resp.StatusCode, respErrObj.Error)
+			return respErrObj.Error
+		}
+		return fmt.Errorf("rpc request %s failed with HTTP status %d: %s", method, resp.StatusCode, string(bytes.TrimSpace(body)))
 	}
 
 	respObj := &JSONRPCResponse{}
